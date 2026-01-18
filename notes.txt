@@ -1,0 +1,8 @@
+acm poster ideas
+
+1: server room edit
+- Server room as background
+- ACM logo or text "ASSOCIATION FOR COMPUTING MACHINERY"
+	- Text should be noisy and attention grabbing. Perhaps render as negative over the background
+- Possibly colorized into 2-3 colors
+- Room, hours, etc. towards bottom
