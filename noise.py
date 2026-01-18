@@ -18,6 +18,14 @@ import argparse
 ParserArg = list[int | str, ...] | None
 
 def _validate_args(arg: ParserArg, exlen: int, elenmsg: str, enegmsg: str = "") -> None:
+	"""Validate argparse arguments
+
+	Args:
+		arg (ParserArg): One of the arguments returned from running argparse.ArgumentParser().parse_args()
+		exlen (int): The expected length of the array
+		elenmsg (str): An error message to emit if array lengths do not match
+		enegmsg (str, optional): An error message to emit if the array is numerical, and one of the numbers is negative. Defaults to "".
+	"""
 	if not arg is None:
 		# Check that expected length and real length are equal
 		if (len(arg) != exlen) and not len(arg) <= 1:
@@ -34,6 +42,12 @@ def _validate_args(arg: ParserArg, exlen: int, elenmsg: str, enegmsg: str = "") 
 	return
 
 def _not_imp_warning(cond: bool, warnmsg: str) -> None:
+	"""Emits a warning to the user explaining an unimplemented feature. Asks user to explicitly agree to running the program in spite of the unimplemented feature
+
+	Args:
+		cond (bool): Whether to emit the warning or not
+		warnmsg (str): The warning to emit
+	"""
 	if cond:
 		answer: str = input("Warning: " + warnmsg + ". Do you want to continue? [y/N]: ")
 		if len(answer) < 1 or (answer[0] != 'y' and answer[0] != 'Y'):
@@ -42,6 +56,19 @@ def _not_imp_warning(cond: bool, warnmsg: str) -> None:
 	return
 
 def _seek_wrapper(file: typing.IO, pos: int, whence: int = 0) -> int:
+	"""A wrapper for the seek() function to support fs entities that don't support seeking
+
+	Args:
+		file (typing.IO): A file object
+		pos (int): The position to seek to
+		whence (int, optional): Which position to seek from. Defaults to os.SEEK_SET (0).
+
+	Returns:
+		int: The position of the file pointer
+
+	Warning:
+		This is not a 1:1 reimplementation of seek, and may cause issues on files that don't support seeking. Beware!
+	"""
 	res: int = 0
 	if file.seekable():
 		res = file.seek(pos, whence)
@@ -52,6 +79,14 @@ def _seek_wrapper(file: typing.IO, pos: int, whence: int = 0) -> int:
 	return res
 
 def getFileSize(file: typing.IO) -> int:
+	"""Get the size of a file using seek
+
+	Args:
+		file (typing.IO): A seekable file to size
+
+	Returns:
+		int: The length of the file. -1 on error / unseekable file
+	"""
 	res: int = -1
 	if not file.seekable():
 		return res
