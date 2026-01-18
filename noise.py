@@ -1,6 +1,15 @@
-#!/usr/bin/python3
+#!/usr/bin/env -S python3
+
+"""
+@author Connor Walstrom (walst110@umn.edu)
+@brief Add random noise to a file
+@version 1.0.0
+@date 01-17-2026
+@copyright CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+"""
 
 import typing
+import secrets
 
 import os
 import sys
@@ -32,6 +41,27 @@ def _not_imp_warning(cond: bool, warnmsg: str) -> None:
 
 	return
 
+def _seek_wrapper(file: typing.IO, pos: int, whence: int = 0) -> int:
+	res: int = 0
+	if file.seekable():
+		res = file.seek(pos, whence)
+	else:
+		res = len(file.read(pos))
+		# This is not a 1:1 recreation of seek. Beware!
+
+	return res
+
+def getFileSize(file: typing.IO) -> int:
+	res: int = -1
+	if not file.seekable():
+		return res
+
+	file.seek(0, os.SEEK_END)
+	res = file.tell()
+	file.seek(0, os.SEEK_SET)
+
+	return res
+
 if __name__ == "__main__":
 	parser: argparse.ArgumentParser = argparse.ArgumentParser(
 		prog="noiser",
@@ -41,11 +71,12 @@ if __name__ == "__main__":
 	parser.add_argument("-f", "--files", 		nargs="+",				help="files to noise", type=str, required=True)
 	parser.add_argument("-O", "--offset", 		nargs="+",				help="number of bytes from file start to skip. If single argument specified, all files skip that many bytes. If multiple are specified, each file skips bytes in order", type=int)
 	parser.add_argument("-l", "--length", 		nargs="+",				help="number of noise bytes to write at a time. If single argument specified, all files write that many bytes. If multiple are specified, each file writes bytes in order", type=int)
+	parser.add_argument("-rl", "--randlen",		action="store_true",	help="flag option. Requires -l or --length to be specified. Changes length behavior from always inserting length bytes to inserting between 0 and length bytes")
 	parser.add_argument("-r", "--brange", 		nargs="+",				help="specifies the range of bytes from zero to the specified number that should be skipped before adding more noise", type=int)
 	parser.add_argument("-nc", "--noclobber",	action="store_true",	help="insert new bytes instead of clobbering already existing bytes")
 	parser.add_argument("-o", "--output", 		nargs="+",				help="file to output to. If a single output is specified, all files write to that output. If multiple are, each file writes to its respective output", type=str)
 	parser.add_argument("-e", "--ext", 			nargs=1,				help="extension to append to noised files", type=str)
-	
+
 	args: argparse.Namespace = parser.parse_args()
 	_validate_args(args.offset, len(args.files), "File and offset counts do not match", "A given offset is negative")
 	_validate_args(args.length, len(args.files), "File and length counts do not match", "A given length is negative")
@@ -54,6 +85,10 @@ if __name__ == "__main__":
 
 	if (args.output is not None) and (args.ext is not None):
 		print("Error: Both output and extension arguments specified when they are mutually exclusive")
+		exit(1)
+
+	if args.randlen and args.length is None:
+		print("Error: randlen flag enabled without specifying a length", file=sys.stdout)
 		exit(1)
 
 	_not_imp_warning(not args.output is None, "The output setting has not actually been implemented yet (files will be edited in-place)")
@@ -69,20 +104,24 @@ if __name__ == "__main__":
 		output: str = name if args.output is None else args.output[i % len(args.output)]
 			# This may be the greatest hack of all time
 
-		try: 
-			with open(name, mode="r+") as cur_file:
-				if(cur_file.seekable()):
-					cur_file.seek(offset, os.SEEK_SET)
-				else:
-					cur_file.read(offset)
+		try:
+			with open(name, mode="rb+") as cur_file:
+				_seek_wrapper(cur_file, offset, os.SEEK_SET)
 
-				# print(cur_file.read())
-				# Use a good rng to:
-					# 1 - Seek a random amount in the range
-					# 2 - Generate `length` random bytes and write them to the specified output
+				totalWritten: int = 0
+				initialSize: int = getFileSize(cur_file)
+
+				while totalWritten < initialSize:
+					_seek_wrapper(cur_file, secrets.randbelow(brange + 1), os.SEEK_CUR)
+					totalWritten += cur_file.write(
+						secrets.token_bytes(secrets.randbelow(length + 1)) if args.randlen
+						else secrets.token_bytes(length)
+					)
 
 		except Exception as e:
-			print(f"Error: Could not write to file \"{name}\", skipping...\n\t> Reason: {e}", file=sys.stderr)
+			print(f"Error: Could not noise file \"{name}\", skipping...\n\t> Reason: {e}", file=sys.stderr)
 			continue
 
 	exit(0)
+
+# TODO: Make sure that the writer only ever writes as many bytes as the original file has. Currently it can overshoot
